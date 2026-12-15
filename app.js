@@ -481,12 +481,17 @@
     var ov = []; // 路线等标记层（位于热区之上）
     var hits = []; // 房间/设施可点击热区层（位于图与路线之间）
 
-    // —— 可点击房间热区：把精准图变成可交互地图 ——
-    // 房间中心像素来自 geo.rooms（按真实走廊节点标定，已逐层核对贴合房号）
+    // —— 整块房间可点击：用贴合真实房间框的彩色块覆盖原图上的房号文字 ——
+    // 矩形来自 geo.roomRects（按精准图 1600×1131 逐间标定），块本身即热区：
+    //   1) 高不透明浅色块盖住底图上印刷的房号/文字 → 视觉上等于“删掉原文字”
+    //   2) 房号写回块中央，配色沿用示意图的类别配色
+    //   3) 点击范围为整个房间矩形，而非中心小标签
     var roomMap = geo && geo.rooms ? (geo.rooms[f] || {}) : {};
+    var rectMap = geo && geo.roomRects ? (geo.roomRects[f] || {}) : {};
     var D = state.D;
     Object.keys(roomMap).forEach(function (rid) {
       var rc = roomMap[rid];
+      var rect = rectMap[rid];
       var key = f + ':room:' + rid;
       var sel = (key === state.selectedKey) ? ' selected' : '';
       var endp = (key === state.endKey) ? ' route-end' : '';
@@ -495,13 +500,18 @@
       var cat = r ? r.cat : 'classroom';
       var meta = (D.CAT_META[cat] || D.CAT_META.classroom);
       var short = rid.replace(/^R/, '');
+      // 矩形兜底：没有标定矩形时退回中心小标签
+      var x, y, w, h;
+      if (rect) { x = rect[0]; y = rect[1]; w = rect[2]; h = rect[3]; }
+      else { x = rc[0] - 26; y = rc[1] - 18; w = 52; h = 36; }
+      var fs = Math.max(9, Math.min(19, Math.round(Math.min(w, h) * 0.30), Math.floor((w - 10) / (Math.max(2, short.length) * 0.62))));
       hits.push('<g class="room' + sel + endp + startp + '" data-target="' + esc(key) + '" role="button" tabindex="0">' +
         '<title>' + esc(rid) + (r && r.group ? ' · ' + esc(r.group) : '') + '</title>' +
-        '<rect x="' + (rc[0] - 26).toFixed(1) + '" y="' + (rc[1] - 18).toFixed(1) + '" width="52" height="36" rx="5" ' +
-          'fill="' + esc(meta.fill) + '" fill-opacity="0.30" stroke="' + esc(meta.stroke) + '" stroke-width="1.6"/>' +
-        '<text x="' + rc[0].toFixed(1) + '" y="' + (rc[1] + 5).toFixed(1) + '" text-anchor="middle" font-size="15" font-weight="700" ' +
-          'fill="' + esc(meta.ink || '#173E7C') + '" stroke="#FFFFFF" stroke-width="3" paint-order="stroke" ' +
-          'pointer-events="none">' + esc(short) + '</text></g>');
+        '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="4" ' +
+          'fill="' + esc(meta.fill) + '" fill-opacity="0.96" stroke="' + esc(meta.stroke) + '" stroke-width="1.8"/>' +
+        '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (y + h / 2).toFixed(1) + '" text-anchor="middle" dominant-baseline="central" ' +
+          'font-size="' + fs + '" font-weight="700" fill="' + esc(meta.ink || '#173E7C') + '" ' +
+          'stroke="#FFFFFF" stroke-width="2.6" paint-order="stroke" pointer-events="none">' + esc(short) + '</text></g>');
     });
 
     // —— 可点击设施热区（楼梯 / 卫生间 / 出入口）——
