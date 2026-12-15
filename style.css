@@ -230,7 +230,9 @@ body {
   margin: auto;
 }
 .geo-stage img { width: 100%; height: 100%; object-fit: fill; max-width: none; max-height: none; }
-.geo-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.geo-hits, .geo-overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+.geo-hits { pointer-events: auto; z-index: 1; }
+.geo-overlay { pointer-events: none; z-index: 2; }
 .photo-tip {
   position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
   background: rgba(27,53,84,.9); color: #fff; font-size: 12px;
@@ -239,10 +241,12 @@ body {
 }
 @media (max-width: 640px) { .photo-tip { font-size: 10px; white-space: normal; text-align: center; width: 90%; } }
 .room, .poi { cursor: pointer; transition: opacity .15s; }
-.room:hover rect { stroke-width: 3; filter: drop-shadow(0 1px 3px rgba(27,53,84,.3)); }
-.poi:hover rect { stroke-width: 3; }
-.room.selected rect, .poi.selected rect { stroke: var(--route); stroke-width: 3.5; }
-.room.route-end rect { stroke: var(--route); stroke-width: 3.5; }
+.room:hover rect, .poi:hover rect { fill-opacity: 0.78; stroke-width: 3; filter: drop-shadow(0 1px 3px rgba(27,53,84,.4)); }
+.room.selected rect, .poi.selected rect { fill-opacity: 0.85; stroke: #173E7C; stroke-width: 4; }
+.room.route-end rect, .poi.route-end rect { fill-opacity: 0.9; stroke: var(--route); stroke-width: 4; }
+.room.route-start rect { fill-opacity: 0.9; stroke: #3478F6; stroke-width: 4; }
+.room:focus, .poi:focus { outline: none; }
+.room:focus rect, .poi:focus rect { stroke-width: 4; stroke: #173E7C; }
 .route-line { animation: dash 1.2s linear infinite; }
 @keyframes dash { to { stroke-dashoffset: -40; } }
 
