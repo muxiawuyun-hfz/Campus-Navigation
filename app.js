@@ -12,6 +12,10 @@
   var VW = 1320, VH = 940;
   var SPEED = 1.2; // m/s，与小程序一致
 
+  // 有精准平面图（PDF 导出图）的楼栋。精准图与导航数据坐标不兼容，
+  // 因此精准图仅作查看；导航路线仍在使用数据坐标的「导航示意图」上显示。
+  var PHOTO_BUILDINGS = { yijiao: true };
+
   var state = {
     buildingId: null,
     D: null,
@@ -31,7 +35,8 @@
     routeFloors: [],
     routeInfo: null,
     query: '',
-    filterCat: 'all'
+    filterCat: 'all',
+    mapMode: 'photo'   // 'photo' 精准图 | 'diagram' 数据示意图
   };
 
   var esc = function (s) {
@@ -57,6 +62,7 @@
     state.currentFloor = defaultFloor();
     state.query = '';
     state.filterCat = 'all';
+    state.mapMode = PHOTO_BUILDINGS[active.id] ? 'photo' : 'diagram';
     clearRoute();
     buildGraph();
     buildTargets();
@@ -231,6 +237,8 @@
     };
     // 自动跳到终点层，直接看到结果
     if (floors.indexOf(state.currentFloor) < 0) state.currentFloor = end.floor;
+    // 路线叠加只在数据示意图上准确，导航时自动切到示意图视图
+    if (state.mapMode === 'photo') state.mapMode = 'diagram';
     renderAll();
   }
 
@@ -401,8 +409,37 @@
     }).join('');
   }
 
-  // 从数据渲染整层 SVG（底图 + 路线高亮 + 我的位置），坐标与底图同一变换
+  // 地图分发器：有精准图的楼栋可在「精准图 / 导航示意图」间切换
   function renderMap() {
+    var sw = $('#viewSwitch');
+    if (PHOTO_BUILDINGS[state.buildingId]) {
+      sw.style.display = 'flex';
+      sw.querySelectorAll('.view-btn').forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-mode') === state.mapMode);
+      });
+    } else {
+      sw.style.display = 'none';
+      state.mapMode = 'diagram';
+    }
+    if (state.mapMode === 'photo') renderPhotoMap();
+    else renderDiagramMap();
+  }
+
+  // 精准平面图：展示从 PDF 导出的 2026 新版实测图（可切楼层），不含叠加路线
+  function renderPhotoMap() {
+    var f = state.currentFloor;
+    var hasPhoto = PHOTO_BUILDINGS[state.buildingId];
+    if (!hasPhoto) { state.mapMode = 'diagram'; renderDiagramMap(); return; }
+    var src = 'floorplans/yijiao-' + f.toLowerCase() + '.jpg';
+    $('#map').innerHTML =
+      '<div class="photo-map">' +
+        '<img src="' + src + '" alt="一教 ' + f + ' 精准平面图（2026年4月版）">' +
+      '</div>' +
+      '<div class="photo-tip">精准平面图 · 2026年4月第一学期版 · 1:150　｜　路线导航请切换到「导航示意图」</div>';
+  }
+
+  // 从数据渲染整层 SVG（底图 + 路线高亮 + 我的位置），坐标与底图同一变换
+  function renderDiagramMap() {
     var D = state.D, f = state.currentFloor, F = D.FLOORS[f];
     var t = transform(F);
     var out = [];
@@ -631,6 +668,16 @@
       return '<option value="' + esc(b.id) + '">' + esc(b.short) + ' · ' + esc(b.code) + '</option>';
     }).join('');
     $('#buildingSelect').addEventListener('change', function (e) { loadBuilding(e.target.value); });
+
+    // 视图切换（精准图 / 导航示意图）
+    $('#viewSwitch').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-mode]');
+      if (!b) return;
+      state.mapMode = b.getAttribute('data-mode');
+      $('#detailCard').style.display = 'none';
+      state.selectedKey = '';
+      renderMap();
+    });
 
     // 楼层标签
     $('#floorTabs').addEventListener('click', function (e) {
