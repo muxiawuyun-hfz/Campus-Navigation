@@ -179,7 +179,19 @@ body {
   min-width: 0;
   position: relative;
 }
+.map-topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .floor-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.view-switch {
+  display: flex; gap: 2px; background: #eef2f8;
+  border: 1px solid var(--line); border-radius: 10px; padding: 3px;
+}
+.view-btn {
+  font: inherit; font-size: 12px; cursor: pointer; font-weight: 600;
+  border: 0; background: transparent; color: var(--ink-soft);
+  border-radius: 7px; padding: 6px 12px; white-space: nowrap;
+}
+.view-btn:hover { color: var(--ink); }
+.view-btn.active { background: #fff; color: var(--brand); box-shadow: 0 1px 4px rgba(27,53,84,.12); }
 .floor-tab {
   font: inherit; font-size: 13px; cursor: pointer; position: relative;
   border: 1px solid var(--line); background: #f7f9fc; color: var(--ink-soft);
@@ -204,6 +216,18 @@ body {
   border: 1px solid var(--line);
 }
 .map-canvas svg { width: 100%; height: 100%; display: block; }
+.photo-map {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  background: #fff; padding: 8px; overflow: auto;
+}
+.photo-map img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.photo-tip {
+  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+  background: rgba(27,53,84,.9); color: #fff; font-size: 12px;
+  padding: 7px 16px; border-radius: 20px; white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0,0,0,.2); pointer-events: none;
+}
+@media (max-width: 640px) { .photo-tip { font-size: 10px; white-space: normal; text-align: center; width: 90%; } }
 .room, .poi { cursor: pointer; transition: opacity .15s; }
 .room:hover rect { stroke-width: 3; filter: drop-shadow(0 1px 3px rgba(27,53,84,.3)); }
 .poi:hover rect { stroke-width: 3; }
