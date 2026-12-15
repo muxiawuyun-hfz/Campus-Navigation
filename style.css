@@ -240,13 +240,15 @@ body {
   box-shadow: 0 4px 14px rgba(0,0,0,.2); pointer-events: none;
 }
 @media (max-width: 640px) { .photo-tip { font-size: 10px; white-space: normal; text-align: center; width: 90%; } }
-.room, .poi { cursor: pointer; transition: opacity .15s; }
-.room:hover rect, .poi:hover rect { fill-opacity: 0.78; stroke-width: 3; filter: drop-shadow(0 1px 3px rgba(27,53,84,.4)); }
-.room.selected rect, .poi.selected rect { fill-opacity: 0.85; stroke: #173E7C; stroke-width: 4; }
-.room.route-end rect, .poi.route-end rect { fill-opacity: 0.9; stroke: var(--route); stroke-width: 4; }
-.room.route-start rect { fill-opacity: 0.9; stroke: #3478F6; stroke-width: 4; }
+.room, .poi { cursor: pointer; transition: filter .15s; }
+/* 房间块保持高不透明以盖住底图原房号文字；交互反馈靠描边/阴影/位移体现 */
+.room:hover rect, .poi:hover rect { stroke-width: 3.4; filter: drop-shadow(0 2px 4px rgba(27,53,84,.5)); }
+.room.selected rect, .poi.selected rect { stroke: #173E7C; stroke-width: 4.5; filter: drop-shadow(0 2px 6px rgba(23,62,124,.55)); }
+.room.route-end rect, .poi.route-end rect { stroke: var(--route); stroke-width: 5; filter: drop-shadow(0 2px 6px rgba(240,50,43,.5)); }
+.room.route-start rect { stroke: #3478F6; stroke-width: 5; filter: drop-shadow(0 2px 6px rgba(52,120,246,.5)); }
+.room:hover text, .poi:hover text { filter: drop-shadow(0 1px 1px rgba(255,255,255,.9)); }
 .room:focus, .poi:focus { outline: none; }
-.room:focus rect, .poi:focus rect { stroke-width: 4; stroke: #173E7C; }
+.room:focus rect, .poi:focus rect { stroke-width: 4.5; stroke: #173E7C; }
 .route-line { animation: dash 1.2s linear infinite; }
 @keyframes dash { to { stroke-dashoffset: -40; } }
 
