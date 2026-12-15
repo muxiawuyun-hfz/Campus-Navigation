@@ -57,7 +57,13 @@
 
       <!-- 地图区 -->
       <section class="map-area">
-        <div id="floorTabs" class="floor-tabs"></div>
+        <div class="map-topline">
+          <div id="floorTabs" class="floor-tabs"></div>
+          <div id="viewSwitch" class="view-switch" style="display:none">
+            <button class="view-btn active" data-mode="photo">精准平面图</button>
+            <button class="view-btn" data-mode="diagram">导航示意图</button>
+          </div>
+        </div>
         <div class="map-frame">
           <div id="map" class="map-canvas"></div>
 
