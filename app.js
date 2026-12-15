@@ -8,13 +8,19 @@
 
   var nav = window.CampusData.nav;
   var registry = window.CampusData.registry;
+  var geo = window.CampusGeo; // 一教精准图坐标覆盖层（可选）
 
   var VW = 1320, VH = 940;
   var SPEED = 1.2; // m/s，与小程序一致
 
-  // 有精准平面图（PDF 导出图）的楼栋。精准图与导航数据坐标不兼容，
-  // 因此精准图仅作查看；导航路线仍在使用数据坐标的「导航示意图」上显示。
+  // 有精准平面图（PDF 导出图）的楼栋。精准图上已按实测走廊重新标定节点
+  // 像素坐标（CampusGeo），路线可直接贴合叠加显示；示意图作为兜底视图。
   var PHOTO_BUILDINGS = { yijiao: true };
+
+  // 当前楼栋是否具备精准图坐标覆盖（可叠加导航）
+  function hasGeo(buildingId, floor) {
+    return !!(geo && geo.getNodes(floor) && buildingId === 'yijiao');
+  }
 
   var state = {
     buildingId: null,
@@ -198,11 +204,28 @@
       }
     }
 
-    // 按楼层切分 + 记录换乘点
+    // 按楼层切分 + 记录换乘点；同时生成精准图像素坐标段（routeSegsPx）
     var segs = {}, transfers = {}, trans = [];
+    var segsPx = {}, transfersPx = {};
+    var usePx = hasGeo(state.buildingId, end.floor);
     full.forEach(function (pt, i) {
       if (!segs[pt.floor]) segs[pt.floor] = [];
       segs[pt.floor].push({ x: pt.x, y: pt.y });
+      // 像素点：优先取该楼层已标定的走廊节点坐标
+      var pp = null;
+      if (geo) {
+        var gmap = geo.getNodes(pt.floor);
+        if (gmap && pt.nodeId) {
+          var nm = pt.nodeId.split(':')[1];
+          if (gmap[nm]) pp = { x: gmap[nm][0], y: gmap[nm][1] };
+        }
+        if (!pp && pt.floor === state.myPos.floor && i === 0) {
+          var dp = geo.defaultPos[pt.floor];
+          if (dp) pp = { x: dp[0], y: dp[1] };
+        }
+      }
+      if (!segsPx[pt.floor]) segsPx[pt.floor] = [];
+      segsPx[pt.floor].push(pp || { x: pt.x, y: pt.y, _fallback: true });
       if (i > 0 && full[i - 1].floor !== pt.floor) {
         var link = findVerticalLink(full[i - 1], pt);
         trans.push({ from: full[i - 1].floor, to: pt.floor, via: link.name });
@@ -210,8 +233,26 @@
         if (!transfers[pt.floor]) transfers[pt.floor] = [];
         transfers[full[i - 1].floor].push({ x: full[i - 1].x, y: full[i - 1].y, label: link.name });
         transfers[pt.floor].push({ x: pt.x, y: pt.y, label: link.name });
+        // 像素坐标换乘点
+        var ppPrev = segsPx[full[i - 1].floor] && segsPx[full[i - 1].floor].slice(-1)[0];
+        var ppCur = segsPx[pt.floor] && segsPx[pt.floor].slice(-1)[0];
+        if (!transfersPx[full[i - 1].floor]) transfersPx[full[i - 1].floor] = [];
+        if (!transfersPx[pt.floor]) transfersPx[pt.floor] = [];
+        transfersPx[full[i - 1].floor].push({ px: ppPrev && !ppPrev._fallback ? ppPrev : null, label: link.name });
+        transfersPx[pt.floor].push({ px: ppCur && !ppCur._fallback ? ppCur : null, label: link.name });
       }
     });
+    // 首尾两点（房间门口）在像素坐标系里落到其挂接走廊节点，避免悬空
+    if (usePx) {
+      Object.keys(segsPx).forEach(function (fl) {
+        var arr = segsPx[fl];
+        if (!arr || arr.length < 2) return;
+        // 若首/尾标记为 fallback，尝试用相邻已知像素点吸附
+        if (arr[0]._fallback && arr[1] && !arr[1]._fallback) { arr[0] = { x: arr[1].x, y: arr[1].y }; }
+        var last = arr[arr.length - 1], prev = arr[arr.length - 2];
+        if (last._fallback && prev && !prev._fallback) { arr[arr.length - 1] = { x: prev.x, y: prev.y }; }
+      });
+    }
 
     var dist = res.dist;
     if (full.length > 1) {
@@ -224,7 +265,9 @@
 
     state.fullPath = full;
     state.routeSegs = segs;
+    state.routeSegsPx = segsPx;
     state.routeTransfers = transfers;
+    state.routeTransfersPx = transfersPx;
     state.routeFloors = floors;
     state.routeInfo = {
       distText: Math.round(dist) + ' 米',
@@ -235,10 +278,10 @@
       crossText: trans.length ? trans.map(function (t) { return t.from + '→' + t.to + ' · ' + t.via; }).join('　') : '',
       crossCount: trans.length
     };
-    // 自动跳到终点层，直接看到结果
-    if (floors.indexOf(state.currentFloor) < 0) state.currentFloor = end.floor;
-    // 路线叠加只在数据示意图上准确，导航时自动切到示意图视图
-    if (state.mapMode === 'photo') state.mapMode = 'diagram';
+    // 跨楼层时自动跳到终点层，直接看到终点位置
+    if (floors.length > 1) state.currentFloor = end.floor;
+    else if (floors.indexOf(state.currentFloor) < 0) state.currentFloor = end.floor;
+    // 精准图已重新标定节点坐标，路线可直接贴合叠加，无需切换视图
     renderAll();
   }
 
@@ -267,7 +310,9 @@
   function clearRoute() {
     state.fullPath = null;
     state.routeSegs = null;
+    state.routeSegsPx = null;
     state.routeTransfers = null;
+    state.routeTransfersPx = null;
     state.routeFloors = [];
     state.routeInfo = null;
   }
@@ -425,17 +470,56 @@
     else renderDiagramMap();
   }
 
-  // 精准平面图：展示从 PDF 导出的 2026 新版实测图（可切楼层），不含叠加路线
+  // 精准平面图：2026 实测图为底，叠加按真实走廊标定的导航路线 / 起终点 / 我的位置
   function renderPhotoMap() {
     var f = state.currentFloor;
     var hasPhoto = PHOTO_BUILDINGS[state.buildingId];
     if (!hasPhoto) { state.mapMode = 'diagram'; renderDiagramMap(); return; }
     var src = 'floorplans/yijiao-' + f.toLowerCase() + '.jpg';
+    var gmap = geo ? geo.getNodes(f) : null;
+    var GW = geo ? geo.imgW : 1600, GH = geo ? geo.imgH : 1131;
+    var ov = []; // 叠加 SVG 内容
+
+    // 路线高亮（当前楼层段，像素坐标）
+    var seg = state.routeSegsPx && state.routeSegsPx[f];
+    if (seg && seg.length > 1) {
+      var rp = seg.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ');
+      ov.push('<polyline points="' + rp + '" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>');
+      ov.push('<polyline points="' + rp + '" fill="none" stroke="#F0322B" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>');
+      // 首末圆点
+      var p0 = seg[0], pN = seg[seg.length - 1];
+      ov.push('<circle cx="' + p0.x.toFixed(1) + '" cy="' + p0.y.toFixed(1) + '" r="8" fill="#3478F6" stroke="#FFF" stroke-width="3"/>');
+      ov.push('<circle cx="' + pN.x.toFixed(1) + '" cy="' + pN.y.toFixed(1) + '" r="9" fill="#F0322B" stroke="#FFF" stroke-width="3"/>');
+    }
+    // 换乘标记（楼梯）
+    ((state.routeTransfersPx || {})[f] || []).forEach(function (tr) {
+      var pp = tr.px || null;
+      if (!pp && gmap) pp = null;
+      if (pp) {
+        ov.push('<circle cx="' + pp.x.toFixed(1) + '" cy="' + pp.y.toFixed(1) + '" r="14" fill="#7B1FA2" stroke="#FFF" stroke-width="3"/>' +
+          '<text x="' + pp.x.toFixed(1) + '" y="' + (pp.y + 5).toFixed(1) + '" text-anchor="middle" font-size="13" font-weight="700" fill="#FFF">梯</text>');
+      }
+    });
+    // 我的位置蓝点
+    if (state.myPos && state.myPos.floor === f && gmap) {
+      var mp = geo.defaultPos[f];
+      if (mp) {
+        ov.push('<g><circle cx="' + mp[0] + '" cy="' + mp[1] + '" r="20" fill="rgba(52,120,246,0.28)"/>' +
+          '<circle cx="' + mp[0] + '" cy="' + mp[1] + '" r="10" fill="#3478F6" stroke="#FFF" stroke-width="3"/>' +
+          '<text x="' + (mp[0] + 16) + '" y="' + (mp[1] - 12) + '" font-size="16" font-weight="700" fill="#12457A" stroke="#FFF" stroke-width="3" paint-order="stroke">我的位置</text></g>');
+      }
+    }
+
+    var svgOverlay = ov.length
+      ? '<svg class="geo-overlay" viewBox="0 0 ' + GW + ' ' + GH + '" preserveAspectRatio="xMidYMid meet">' + ov.join('') + '</svg>'
+      : '';
     $('#map').innerHTML =
-      '<div class="photo-map">' +
+      '<div class="photo-map"><div class="geo-stage">' +
         '<img src="' + src + '" alt="一教 ' + f + ' 精准平面图（2026年4月版）">' +
-      '</div>' +
-      '<div class="photo-tip">精准平面图 · 2026年4月第一学期版 · 1:150　｜　路线导航请切换到「导航示意图」</div>';
+        svgOverlay +
+      '</div></div>' +
+      '<div class="photo-tip">精准平面图 · 2026年4月第一学期版 · 1:150' +
+        (seg && seg.length > 1 ? '　｜　红线为导航路线（沿实测走廊标定）' : '　｜　搜索房间即可规划路线') + '</div>';
   }
 
   // 从数据渲染整层 SVG（底图 + 路线高亮 + 我的位置），坐标与底图同一变换
