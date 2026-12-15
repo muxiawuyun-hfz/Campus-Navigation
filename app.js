@@ -478,7 +478,44 @@
     var src = 'floorplans/yijiao-' + f.toLowerCase() + '.jpg';
     var gmap = geo ? geo.getNodes(f) : null;
     var GW = geo ? geo.imgW : 1600, GH = geo ? geo.imgH : 1131;
-    var ov = []; // 叠加 SVG 内容
+    var ov = []; // 路线等标记层（位于热区之上）
+    var hits = []; // 房间/设施可点击热区层（位于图与路线之间）
+
+    // —— 可点击房间热区：把精准图变成可交互地图 ——
+    // 房间中心像素来自 geo.rooms（按真实走廊节点标定，已逐层核对贴合房号）
+    var roomMap = geo && geo.rooms ? (geo.rooms[f] || {}) : {};
+    var D = state.D;
+    Object.keys(roomMap).forEach(function (rid) {
+      var rc = roomMap[rid];
+      var key = f + ':room:' + rid;
+      var sel = (key === state.selectedKey) ? ' selected' : '';
+      var endp = (key === state.endKey) ? ' route-end' : '';
+      var startp = (key === state.startKey) ? ' route-start' : '';
+      var r = D.FLOORS[f].rooms.filter(function (x) { return x.id === rid; })[0];
+      var cat = r ? r.cat : 'classroom';
+      var meta = (D.CAT_META[cat] || D.CAT_META.classroom);
+      var short = rid.replace(/^R/, '');
+      hits.push('<g class="room' + sel + endp + startp + '" data-target="' + esc(key) + '" role="button" tabindex="0">' +
+        '<title>' + esc(rid) + (r && r.group ? ' · ' + esc(r.group) : '') + '</title>' +
+        '<rect x="' + (rc[0] - 26).toFixed(1) + '" y="' + (rc[1] - 18).toFixed(1) + '" width="52" height="36" rx="5" ' +
+          'fill="' + esc(meta.fill) + '" fill-opacity="0.30" stroke="' + esc(meta.stroke) + '" stroke-width="1.6"/>' +
+        '<text x="' + rc[0].toFixed(1) + '" y="' + (rc[1] + 5).toFixed(1) + '" text-anchor="middle" font-size="15" font-weight="700" ' +
+          'fill="' + esc(meta.ink || '#173E7C') + '" stroke="#FFFFFF" stroke-width="3" paint-order="stroke" ' +
+          'pointer-events="none">' + esc(short) + '</text></g>');
+    });
+
+    // —— 可点击设施热区（楼梯 / 卫生间 / 出入口）——
+    var poiMap = geo && geo.pois ? (geo.pois[f] || {}) : {};
+    Object.keys(poiMap).forEach(function (pid) {
+      var pc = poiMap[pid];
+      var key = f + ':poi:' + pid;
+      var sel = (key === state.selectedKey) ? ' selected' : '';
+      var endp = (key === state.endKey) ? ' route-end' : '';
+      hits.push('<g class="poi' + sel + endp + '" data-target="' + esc(key) + '" role="button" tabindex="0">' +
+        '<title>' + esc(pid) + '</title>' +
+        '<rect x="' + (pc[0] - 15).toFixed(1) + '" y="' + (pc[1] - 15).toFixed(1) + '" width="30" height="30" rx="7" ' +
+          'fill="#FFB300" fill-opacity="0.55" stroke="#fff" stroke-width="1.6"/></g>');
+    });
 
     // 路线高亮（当前楼层段，像素坐标）
     var seg = state.routeSegsPx && state.routeSegsPx[f];
@@ -510,16 +547,19 @@
       }
     }
 
-    var svgOverlay = ov.length
+    var hitsSvg = hits.length
+      ? '<svg class="geo-hits" viewBox="0 0 ' + GW + ' ' + GH + '" preserveAspectRatio="xMidYMid meet">' + hits.join('') + '</svg>'
+      : '';
+    var markSvg = ov.length
       ? '<svg class="geo-overlay" viewBox="0 0 ' + GW + ' ' + GH + '" preserveAspectRatio="xMidYMid meet">' + ov.join('') + '</svg>'
       : '';
     $('#map').innerHTML =
       '<div class="photo-map"><div class="geo-stage">' +
         '<img src="' + src + '" alt="一教 ' + f + ' 精准平面图（2026年4月版）">' +
-        svgOverlay +
+        hitsSvg + markSvg +
       '</div></div>' +
-      '<div class="photo-tip">精准平面图 · 2026年4月第一学期版 · 1:150' +
-        (seg && seg.length > 1 ? '　｜　红线为导航路线（沿实测走廊标定）' : '　｜　搜索房间即可规划路线') + '</div>';
+      '<div class="photo-tip">点击图上房间设为终点 · 2026精准图 1:150' +
+        (seg && seg.length > 1 ? '　｜　红线为导航路线' : '') + '</div>';
   }
 
   // 从数据渲染整层 SVG（底图 + 路线高亮 + 我的位置），坐标与底图同一变换
