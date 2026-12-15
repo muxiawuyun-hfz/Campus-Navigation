@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="上海外国语大学校园楼内导航网页版：房间搜索、跨楼层寻路、平面图查看。">
+  <title>校园楼内导航</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <!-- 顶栏 -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">导</span>
+        <div>
+          <div class="brand-title">校园楼内导航</div>
+          <div class="brand-sub">房间搜索 · 跨楼层寻路</div>
+        </div>
+      </div>
+      <label class="building-picker">
+        <select id="buildingSelect" aria-label="选择教学楼"></select>
+      </label>
+    </header>
+
+    <!-- 楼栋信息 -->
+    <div class="building-info">
+      <div id="buildingName" class="building-name">—</div>
+      <div id="buildingMeta" class="building-meta">—</div>
+    </div>
+
+    <!-- 主体：侧栏 + 地图 -->
+    <main class="layout">
+      <!-- 侧栏 -->
+      <aside id="sidebar" class="sidebar">
+        <div class="side-search">
+          <div class="search-box">
+            <span class="search-icon">⌕</span>
+            <input id="searchInput" type="search" placeholder="搜房间号 / 名称，如 R201、楼梯、卫生间" autocomplete="off">
+            <button id="searchClear" class="search-clear" aria-label="清空搜索">×</button>
+          </div>
+          <div id="searchResults" class="search-results" style="display:none"></div>
+        </div>
+
+        <div class="side-scroll">
+          <div class="side-section">
+            <div class="section-title">本层房间索引 <span class="section-hint">点击设为终点</span></div>
+            <div id="catFilters" class="cat-filters"></div>
+            <div id="groupList" class="group-list"></div>
+          </div>
+          <div class="side-section">
+            <div class="section-title">楼层设施</div>
+            <div id="poiList" class="poi-list"></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 地图区 -->
+      <section class="map-area">
+        <div id="floorTabs" class="floor-tabs"></div>
+        <div class="map-frame">
+          <div id="map" class="map-canvas"></div>
+
+          <!-- 详情卡 -->
+          <div id="detailCard" class="detail-card" style="display:none">
+            <button id="detailClose" class="card-close" aria-label="关闭">×</button>
+            <div class="detail-head">
+              <span id="detailSwatch" class="detail-swatch"></span>
+              <div>
+                <div id="detailTitle" class="detail-title">—</div>
+                <div id="detailName" class="detail-name">—</div>
+              </div>
+            </div>
+            <div id="detailMeta" class="detail-meta">—</div>
+            <div class="detail-actions">
+              <button id="btnSetStart" class="btn btn-ghost">设为起点</button>
+              <button id="btnSetEnd" class="btn btn-primary">设为终点并导航</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="map-toolbar">
+          <div class="route-points">
+            <span class="point-tag start"><i></i>起 <b id="startChip">我的位置</b></span>
+            <button id="btnSwap" class="swap-btn" title="交换起终点">⇄</button>
+            <span class="point-tag end"><i></i>终 <b id="endChip">未选择</b></span>
+          </div>
+          <div class="tool-buttons">
+            <button id="btnLocate" class="tool-btn" title="定位到我的位置">⌖ 我的位置</button>
+            <button id="btnClear" class="tool-btn" title="清除路线">清除</button>
+          </div>
+        </div>
+
+        <!-- 路线信息卡 -->
+        <div id="routeCard" class="route-card" style="display:none">
+          <div class="route-primary">
+            <div class="route-dist" id="riDist">—</div>
+            <div class="route-time" id="riTime">—</div>
+          </div>
+          <div class="route-detail">
+            <div class="route-line"><span>楼层</span><b id="riFloor">—</b></div>
+            <div class="route-line"><span>起点</span><b id="riFrom">—</b></div>
+            <div class="route-line"><span>终点</span><b id="riTo">—</b></div>
+          </div>
+          <div id="riCross" class="route-cross" style="display:none"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      导航示意重绘 · 非测绘平面图 · 图面方位不表示真实东西南北，请以现场导视为准
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" style="display:none"></div>
+
+  <script src="bundle.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
