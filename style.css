@@ -221,6 +221,16 @@ body {
   background: #fff; padding: 8px; overflow: auto;
 }
 .photo-map img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.geo-stage {
+  position: relative;
+  aspect-ratio: 1600 / 1131;
+  max-width: 100%;
+  max-height: 100%;
+  height: 100%;
+  margin: auto;
+}
+.geo-stage img { width: 100%; height: 100%; object-fit: fill; max-width: none; max-height: none; }
+.geo-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .photo-tip {
   position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
   background: rgba(27,53,84,.9); color: #fff; font-size: 12px;
